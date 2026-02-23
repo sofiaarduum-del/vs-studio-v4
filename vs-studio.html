@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VS Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: #F7F4EE; font-family: 'DM Sans', sans-serif; }
+    #root { min-height: 100vh; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #EDE9E0; }
+    ::-webkit-scrollbar-thumb { background: #C8C4BC; border-radius: 2px; }
+    input, textarea, select, button { font-family: inherit; }
+    textarea { font-family: 'DM Sans', sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+const DISPLAY = "'Syne', sans-serif";
+const BODY    = "'DM Sans', sans-serif";
+const MONO    = "'DM Mono', monospace";
+const T = {
+  white:'#FFFFFF', paper:'#F7F4EE', ink:'#1C1C1A', grey:'#8A8680', greyL:'#C8C4BC',
+  border:'#DDD9D0', green:'#4A5E35', greenM:'#6B7A4A', greenL:'#A8B890', greenPale:'#EBF0E4',
+  red:'#7A1E1E', redM:'#A83030', redPale:'#F0E4E4', cream:'#F7F4EE', sand:'#E2DDD4',
+};
+
+// ── TOKENS
+const T = {
+  white:   "#FFFFFF",
+  paper:   "#F7F4EE",
+  ink:     "#1C1C1A",
+  grey:    "#8A8680",
+  greyL:   "#C8C4BC",
+  border:  "#DDD9D0",
+  // Brand palette — mossy green + dark red
+  green:   "#4A5E35",
+  greenM:  "#6B7A4A",
+  greenL:  "#A8B890",
+  greenPale:"#EBF0E4",
+  red:     "#7A1E1E",
+  redM:    "#A83030",
+  redPale: "#F0E4E4",
+  cream:   "#F7F4EE",
+  sand:    "#E2DDD4",
+};
+
+const DISPLAY = "'Syne', sans-serif";
+const BODY    = "'DM Sans', sans-serif";
+const MONO    = "'DM Mono', monospace";
+
+// ── SHARED COMPONENTS as template strings (for inline HTML)
+// These are actual React component functions
+
+function PageTitle({ title, sub }) {
+  return React.createElement('div', { style: { marginBottom: 36 } },
+    React.createElement('h1', {
+      style: {
+        fontFamily: DISPLAY, fontWeight: 800,
+        fontSize: 'clamp(40px,7vw,72px)',
+        lineHeight: 0.95, letterSpacing: '-0.02em',
+        color: T.ink, margin: 0, textTransform: 'uppercase',
+      }
+    }, title),
+    sub && React.createElement('p', {
+      style: { color: T.grey, fontSize: 14, marginTop: 10, fontFamily: BODY, fontWeight: 400, maxWidth: 480 }
+    }, sub)
+  );
+}
+
+function Btn({ children, onClick, variant = 'black', small, style: sx = {} }) {
+  const [hov, setHov] = React.useState(false);
+  const base = {
+    border: '2px solid transparent', borderRadius: 3,
+    fontFamily: DISPLAY, fontWeight: 700, textTransform: 'uppercase',
+    letterSpacing: '0.06em',
+    fontSize: small ? 11 : 13,
+    padding: small ? '6px 14px' : '10px 22px',
+    cursor: 'pointer', transition: 'all .14s',
+    display: 'inline-flex', alignItems: 'center', gap: 6,
+    ...sx,
+  };
+  const vars = {
+    black:   { background: hov ? T.green : T.ink,   color: '#fff',   borderColor: hov ? T.green : T.ink },
+    green:   { background: hov ? T.greenM : T.green, color: '#fff',  borderColor: hov ? T.greenM : T.green },
+    red:     { background: hov ? T.redM : T.red,    color: '#fff',   borderColor: hov ? T.redM : T.red },
+    outline: { background: 'transparent', color: hov ? T.green : T.ink, borderColor: hov ? T.green : T.border },
+  };
+  return React.createElement('button', {
+    style: { ...base, ...vars[variant] }, onClick,
+    onMouseEnter: () => setHov(true), onMouseLeave: () => setHov(false)
+  }, children);
+}
+
+function Tag({ children, color }) {
+  const c = color || T.green;
+  return React.createElement('span', {
+    style: {
+      display: 'inline-block', background: c + '18', color: c,
+      border: `1px solid ${c}30`, borderRadius: 2,
+      fontFamily: MONO, fontSize: 10, padding: '2px 8px', letterSpacing: '0.08em',
+    }
+  }, children);
+}
+
+function StatusBadge({ status }) {
+  const map = {
+    idea:   { label: 'IDEA',       bg: T.sand,    color: T.grey },
+    bozza:  { label: 'BOZZA',      bg: '#F5EDCC', color: '#8A6800' },
+    pronto: { label: 'PRONTO',     bg: T.greenPale, color: T.green },
+    pub:    { label: 'PUBBLICATO', bg: T.redPale, color: T.red },
+  };
+  const s = map[status] || map.idea;
+  return React.createElement('span', {
+    style: {
+      background: s.bg, color: s.color, borderRadius: 2,
+      fontFamily: MONO, fontSize: 10, fontWeight: 700,
+      padding: '3px 8px', letterSpacing: '0.1em',
+    }
+  }, s.label);
+}
+
+function Card({ children, style: sx = {}, onClick, hover = true }) {
+  const [h, setH] = React.useState(false);
+  return React.createElement('div', {
+    onClick,
+    onMouseEnter: () => hover && setH(true),
+    onMouseLeave: () => setH(false),
+    style: {
+      background: T.white, border: `1.5px solid ${h ? T.greyL : T.border}`,
+      borderRadius: 4, padding: 24, transition: 'all .16s',
+      boxShadow: h ? '0 6px 20px rgba(0,0,0,0.07)' : 'none',
+      cursor: onClick ? 'pointer' : 'default',
+      ...sx,
+    }
+  }, children);
+}
+
+function EmptyState({ title, sub, action }) {
+  return React.createElement('div', {
+    style: {
+      textAlign: 'center', padding: '72px 24px',
+      border: `2px dashed ${T.border}`, borderRadius: 4,
+    }
+  },
+    React.createElement('div', {
+      style: { fontFamily: DISPLAY, fontWeight: 800, fontSize: 28, textTransform: 'uppercase', color: T.greyL, marginBottom: 8 }
+    }, title),
+    sub && React.createElement('p', { style: { fontSize: 14, color: T.grey, marginBottom: 20 } }, sub),
+    action
+  );
+}
+
+function Modal({ open, onClose, title, children, wide }) {
+  if (!open) return null;
+  return React.createElement('div', {
+    onClick: onClose,
+    style: {
+      position: 'fixed', inset: 0, background: 'rgba(28,28,26,0.65)',
+      backdropFilter: 'blur(6px)', zIndex: 500,
+      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+    }
+  },
+    React.createElement('div', {
+      onClick: e => e.stopPropagation(),
+      style: {
+        background: T.paper, borderRadius: 4,
+        border: `1.5px solid ${T.border}`,
+        width: '100%', maxWidth: wide ? 780 : 580,
+        maxHeight: '90vh', overflow: 'hidden',
+        display: 'flex', flexDirection: 'column',
+      }
+    },
+      React.createElement('div', {
+        style: {
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '18px 26px', borderBottom: `1.5px solid ${T.border}`, flexShrink: 0,
+        }
+      },
+        React.createElement('div', {
+          style: { fontFamily: DISPLAY, fontWeight: 800, fontSize: 20, textTransform: 'uppercase', letterSpacing: '0.04em' }
+        }, title),
+        React.createElement('button', {
+          onClick: onClose,
+          style: {
+            background: T.ink, color: '#fff', border: 'none',
+            width: 28, height: 28, borderRadius: '50%',
+            cursor: 'pointer', fontSize: 14,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }
+        }, '×')
+      ),
+      React.createElement('div', {
+        style: { padding: '24px 26px', overflowY: 'auto', flex: 1 }
+      }, children)
+    )
+  );
+}
+
+function InputF({ label, value, onChange, placeholder, type = 'text', mono }) {
+  return React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } },
+    label && React.createElement('label', {
+      style: { fontFamily: MONO, fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: T.grey }
+    }, label),
+    React.createElement('input', {
+      type, value, onChange, placeholder,
+      style: {
+        background: T.white, border: `1.5px solid ${T.border}`, borderRadius: 3,
+        padding: '10px 13px', fontFamily: mono ? MONO : BODY,
+        fontSize: 14, color: T.ink, outline: 'none', width: '100%',
+      }
+    })
+  );
+}
+
+function TextareaF({ label, value, onChange, placeholder, rows = 5 }) {
+  return React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } },
+    label && React.createElement('label', {
+      style: { fontFamily: MONO, fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: T.grey }
+    }, label),
+    React.createElement('textarea', {
+      value, onChange, placeholder, rows,
+      style: {
+        background: T.white, border: `1.5px solid ${T.border}`, borderRadius: 3,
+        padding: '12px 13px', fontFamily: BODY,
+        fontSize: 14, color: T.ink, outline: 'none',
+        width: '100%', resize: 'vertical', lineHeight: 1.7,
+      }
+    })
+  );
+}
+
+function SelectF({ label, value, onChange, options }) {
+  return React.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 5 } },
+    label && React.createElement('label', {
+      style: { fontFamily: MONO, fontSize: 10, letterSpacing: '0.12em', textTransform: 'uppercase', color: T.grey }
+    }, label),
+    React.createElement('select', {
+      value, onChange,
+      style: {
+        background: T.white, border: `1.5px solid ${T.border}`, borderRadius: 3,
+        padding: '10px 13px', fontFamily: BODY, fontSize: 14,
+        color: T.ink, outline: 'none', width: '100%', appearance: 'none', cursor: 'pointer',
+      }
+    },
+      options.map(o => React.createElement('option', { key: o.v, value: o.v }, o.l))
+    )
+  );
+}
+
+
+function Social() {
+  const today = new Date();
+  const [month, setMonth] = React.useState(today.getMonth());
+  const [year,  setYear]  = React.useState(today.getFullYear());
+  const [view,  setView]  = React.useState('mese');
+  const [posts, setPosts] = React.useState([]);
+  const [modal, setModal] = React.useState(null);
+  const [form,  setForm]  = React.useState({ caption: '', status: 'idea', date: '', tags: [] });
+  const [editId, setEditId] = React.useState(null);
+
+  const MONTHS = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+  const DAYS   = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+  const HTAGS  = {
+    'Vino':      ['#vino','#wine','#naturalwine','#winetasting','#winelover','#enoteca','#cantina','#sommelier','#vineria'],
+    'Food':      ['#foodpairing','#italianfood','#gastronomy','#aperitivo','#tavola'],
+    'Lifestyle': ['#slowliving','#aesthetic','#italianstyle','#ceramica','#artigianato'],
+    'Promo':     ['#degustazione','#eventi','#winery','#cantinasocial'],
+  };
+
+  const firstDow = new Date(year, month, 1).getDay();
+  const offset   = firstDow === 0 ? 6 : firstDow - 1;
+  const daysInM  = new Date(year, month + 1, 0).getDate();
+  const prevD    = new Date(year, month, 0).getDate();
+  const cells    = [];
+  for (let i = offset - 1; i >= 0; i--) cells.push({ day: prevD - i, cur: false });
+  for (let i = 1; i <= daysInM; i++)    cells.push({ day: i, cur: true });
+  while (cells.length % 7 !== 0)        cells.push({ day: cells.length - offset - daysInM + 1, cur: false });
+
+  const postsOn = d => posts.filter(p => {
+    if (!p.date) return false;
+    const pd = new Date(p.date);
+    return pd.getFullYear() === year && pd.getMonth() === month && pd.getDate() === d;
+  });
+
+  const statusDot = { idea: T.greyL, bozza: '#D4A800', pronto: T.green, pub: T.red };
+  const dateStr = d => `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+
+  const openNew = (pre = '') => { setForm({ caption:'', status:'idea', date:pre, tags:[] }); setEditId(null); setModal('new'); };
+  const openPost = p => setModal(p);
+  const toggleTag = t => setForm(f => ({ ...f, tags: f.tags.includes(t) ? f.tags.filter(x=>x!==t) : [...f.tags,t] }));
+  const save = () => {
+    if (!form.caption.trim()) return;
+    if (editId) setPosts(ps => ps.map(p => p.id === editId ? { ...p, ...form } : p));
+    else setPosts(ps => [{ id: Date.now(), ...form }, ...ps]);
+    setModal(null);
+  };
+  const startEdit = p => { setForm({ caption:p.caption, status:p.status, date:p.date, tags:p.tags }); setEditId(p.id); setModal('new'); };
+  const del = id => { setPosts(ps => ps.filter(p => p.id !== id)); setModal(null); };
+  const setStatus = (id, s) => setPosts(ps => ps.map(p => p.id === id ? {...p, status:s} : p));
+
+  // Week
+  const dow = (today.getDay()+6)%7;
+  const ws  = new Date(today); ws.setDate(today.getDate()-dow);
+  const weekDays = Array.from({length:7},(_,i) => { const d=new Date(ws); d.setDate(d.getDate()+i); return d; });
+
+  const e = React.createElement;
+
+  // ── VIEW TOGGLE
+  const viewToggle = e('div', { style:{ display:'flex', gap:8, marginBottom:24, flexWrap:'wrap', alignItems:'center' }},
+    e('div', { style:{ display:'flex', border:`2px solid ${T.ink}`, overflow:'hidden', borderRadius:3 }},
+      ['mese','settimana','lista'].map(v =>
+        e('button', { key:v, onClick:()=>setView(v), style:{
+          background: view===v ? T.ink : 'transparent',
+          color: view===v ? '#fff' : T.grey,
+          border:'none', padding:'7px 18px',
+          fontFamily:DISPLAY, fontWeight:700, fontSize:12,
+          textTransform:'uppercase', letterSpacing:'0.08em',
+          cursor:'pointer', transition:'all .14s',
+        }}, v)
+      )
+    ),
+    e(Btn, { onClick:()=>openNew(), variant:'green' }, '+ Nuovo post')
+  );
+
+  // ── MONTH
+  const monthView = e('div', { style:{ border:`1.5px solid ${T.border}`, borderRadius:4, overflow:'hidden', background:T.white }},
+    // nav
+    e('div', { style:{ background:T.ink, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'12px 20px' }},
+      e('button', { onClick:()=>{ if(month===0){setMonth(11);setYear(y=>y-1);}else setMonth(m=>m-1); },
+        style:{ background:'none', border:`1px solid #444`, color:'#fff', padding:'4px 14px', cursor:'pointer', borderRadius:2, fontFamily:DISPLAY, fontWeight:700, fontSize:14 }}, '‹'),
+      e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:18, letterSpacing:'0.06em', textTransform:'uppercase', color:'#fff' }}, `${MONTHS[month]} ${year}`),
+      e('button', { onClick:()=>{ if(month===11){setMonth(0);setYear(y=>y+1);}else setMonth(m=>m+1); },
+        style:{ background:'none', border:`1px solid #444`, color:'#fff', padding:'4px 14px', cursor:'pointer', borderRadius:2, fontFamily:DISPLAY, fontWeight:700, fontSize:14 }}, '›')
+    ),
+    // day names
+    e('div', { style:{ display:'grid', gridTemplateColumns:'repeat(7,1fr)', background:T.paper, borderBottom:`1px solid ${T.border}` }},
+      DAYS.map(d => e('div', { key:d, style:{ textAlign:'center', padding:'8px 4px', fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, fontFamily:MONO }}, d))
+    ),
+    // cells
+    e('div', { style:{ display:'grid', gridTemplateColumns:'repeat(7,1fr)' }},
+      cells.map((cell,i) => {
+        const isToday = cell.cur && cell.day===today.getDate() && month===today.getMonth() && year===today.getFullYear();
+        const dp = cell.cur ? postsOn(cell.day) : [];
+        return e('div', {
+          key:i,
+          onClick:()=>cell.cur && openNew(dateStr(cell.day)),
+          style:{
+            minHeight:88, padding:'7px 6px',
+            borderRight: (i+1)%7!==0 ? `1px solid ${T.border}` : 'none',
+            borderBottom:`1px solid ${T.border}`,
+            opacity: cell.cur ? 1 : 0.25,
+            cursor: cell.cur ? 'pointer' : 'default',
+            background: isToday ? T.redPale : 'transparent',
+          },
+          onMouseEnter:e2=>{ if(cell.cur) e2.currentTarget.style.background=T.greenPale; },
+          onMouseLeave:e2=>{ e2.currentTarget.style.background=isToday?T.redPale:'transparent'; },
+        },
+          e('div', { style:{ fontFamily:MONO, fontSize:13, fontWeight:isToday?700:400, color:isToday?T.red:T.ink, marginBottom:4 }}, cell.day),
+          ...dp.map(p => e('div', {
+            key:p.id,
+            onClick:ev=>{ ev.stopPropagation(); openPost(p); },
+            style:{
+              fontSize:10, padding:'2px 5px', marginBottom:2,
+              background: statusDot[p.status]+'22',
+              borderLeft:`2.5px solid ${statusDot[p.status]}`,
+              overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
+              cursor:'pointer', fontFamily:BODY, borderRadius:1,
+            }
+          }, p.caption.slice(0,22)+(p.caption.length>22?'…':'')))
+        );
+      })
+    )
+  );
+
+  // ── WEEK
+  const weekView = e(Card, { hover:false },
+    e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:20, textTransform:'uppercase', marginBottom:20, letterSpacing:'0.04em' }}, `Settimana ${DAYS[0]}–${DAYS[6]}`),
+    ...weekDays.map((d,i) => {
+      const isToday = d.toDateString()===today.toDateString();
+      const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const dp = posts.filter(p=>p.date===ds);
+      return e('div', { key:i, style:{ display:'flex', gap:16, paddingBottom:14, marginBottom:14, borderBottom:`1px solid ${T.border}`, alignItems:'flex-start' }},
+        e('div', { style:{ width:44, textAlign:'center', flexShrink:0 }},
+          e('div', { style:{ fontFamily:MONO, fontSize:10, color:T.grey, textTransform:'uppercase', letterSpacing:'0.12em' }}, DAYS[i]),
+          e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:26, color:isToday?T.red:T.ink, lineHeight:1.1 }}, d.getDate())
+        ),
+        e('div', { style:{ flex:1, paddingTop:4 }},
+          dp.length===0
+            ? e('div', { style:{ color:T.greyL, fontSize:13, cursor:'pointer', fontFamily:BODY }, onClick:()=>openNew(ds) }, '+ aggiungi post')
+            : dp.map(p => e('div', { key:p.id, onClick:()=>openPost(p), style:{ display:'flex', gap:10, alignItems:'center', padding:'8px 12px', background:T.paper, marginBottom:6, cursor:'pointer', borderRadius:3, border:`1px solid ${T.border}` }},
+                e(StatusBadge, { status:p.status }),
+                e('span', { style:{ fontSize:13, flex:1 }}, p.caption.slice(0,60)+(p.caption.length>60?'…':''))
+              ))
+        )
+      );
+    })
+  );
+
+  // ── LIST
+  const listView = posts.length===0
+    ? e(EmptyState, { title:'Nessun post', sub:'Crea il tuo primo contenuto Instagram', action: e(Btn,{onClick:()=>openNew(),variant:'green'},'+ Nuovo post') })
+    : e('div', { style:{ display:'flex', flexDirection:'column', gap:10 }},
+        [...posts].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(p =>
+          e(Card, { key:p.id, style:{ padding:'16px 20px' }},
+            e('div', { style:{ display:'flex', gap:14, alignItems:'flex-start' }},
+              e('div', { style:{ flex:1 }},
+                e('div', { style:{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:8, alignItems:'center' }},
+                  e(StatusBadge, { status:p.status }),
+                  p.date && e('span', { style:{ fontSize:11, color:T.grey, fontFamily:MONO }}, p.date)
+                ),
+                e('div', { style:{ fontSize:14, lineHeight:1.75, color:T.ink }}, p.caption),
+                p.tags.length>0 && e('div', { style:{ marginTop:8, fontSize:12, color:T.greenM, fontFamily:MONO }}, p.tags.join(' '))
+              ),
+              e('div', { style:{ display:'flex', gap:6, flexShrink:0 }},
+                e('button', { onClick:()=>startEdit(p), style:{ width:28,height:28,border:`1px solid ${T.border}`,borderRadius:3,background:'none',cursor:'pointer',fontSize:13 }}, '✏'),
+                e('button', { onClick:()=>del(p.id),   style:{ width:28,height:28,border:`1px solid ${T.border}`,borderRadius:3,background:'none',cursor:'pointer',fontSize:13 }}, '×')
+              )
+            )
+          )
+        )
+      );
+
+  // ── MODAL NEW
+  const modalNew = e(Modal, { open:modal==='new', onClose:()=>setModal(null), title: editId?'Modifica post':'Nuovo post IG' },
+    e('div', { style:{ display:'flex', flexDirection:'column', gap:16 }},
+      e(TextareaF, { label:'Caption', value:form.caption, onChange:ev=>setForm(f=>({...f,caption:ev.target.value})), placeholder:'Scrivi la caption...', rows:5 }),
+      e('div', { style:{ fontSize:11, color:T.grey, textAlign:'right', fontFamily:MONO, marginTop:-8 }}, `${form.caption.length} / 2200`),
+      e('div', { style:{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }},
+        e(SelectF, { label:'Stato', value:form.status, onChange:ev=>setForm(f=>({...f,status:ev.target.value})),
+          options:[{v:'idea',l:'Idea'},{v:'bozza',l:'Bozza'},{v:'pronto',l:'Pronto'},{v:'pub',l:'Pubblicato'}] }),
+        e(InputF, { label:'Data', type:'date', value:form.date, onChange:ev=>setForm(f=>({...f,date:ev.target.value})) })
+      ),
+      e('div', {},
+        e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:12 }}, 'Hashtag'),
+        ...Object.entries(HTAGS).map(([group, tags]) =>
+          e('div', { key:group, style:{ marginBottom:12 }},
+            e('div', { style:{ fontSize:11, color:T.grey, marginBottom:6, fontFamily:MONO, letterSpacing:'0.08em' }}, group),
+            e('div', { style:{ display:'flex', flexWrap:'wrap', gap:5 }},
+              ...tags.map(t =>
+                e('button', { key:t, onClick:()=>toggleTag(t), style:{
+                  fontFamily:MONO, fontSize:11, padding:'4px 10px', borderRadius:2, cursor:'pointer', transition:'all .12s',
+                  background: form.tags.includes(t)?T.green:'transparent',
+                  color: form.tags.includes(t)?'#fff':T.grey,
+                  border:`1px solid ${form.tags.includes(t)?T.green:T.border}`,
+                }}, t)
+              )
+            )
+          )
+        )
+      ),
+      e('div', { style:{ display:'flex', gap:10, justifyContent:'flex-end', paddingTop:8, borderTop:`1px solid ${T.border}` }},
+        e(Btn, { variant:'outline', onClick:()=>setModal(null) }, 'Annulla'),
+        e(Btn, { variant:'green', onClick:save }, 'Salva')
+      )
+    )
+  );
+
+  // ── MODAL VIEW
+  const modalView = modal && modal!=='new' && e(Modal, { open:true, onClose:()=>setModal(null), title:'Post Instagram' },
+    e('div', { style:{ display:'flex', flexDirection:'column', gap:16 }},
+      e('div', { style:{ background:T.ink, color:'#fff', borderRadius:3, padding:'18px 20px', fontFamily:BODY, fontSize:14, lineHeight:1.8, borderLeft:`4px solid ${T.green}` }}, modal.caption),
+      modal.tags.length>0 && e('div', { style:{ fontSize:12, color:T.greenM, fontFamily:MONO }}, modal.tags.join(' ')),
+      e('div', { style:{ display:'flex', gap:8, alignItems:'center' }},
+        e(StatusBadge, { status:modal.status }),
+        modal.date && e('span', { style:{ fontSize:11, color:T.grey, fontFamily:MONO }}, modal.date)
+      ),
+      e('div', {},
+        e('div', { style:{ fontFamily:MONO, fontSize:10, color:T.grey, marginBottom:8, letterSpacing:'0.12em', textTransform:'uppercase' }}, 'Cambia stato'),
+        e('div', { style:{ display:'flex', gap:8, flexWrap:'wrap' }},
+          ...['idea','bozza','pronto','pub'].map(s =>
+            e(Btn, { key:s, small:true, variant:modal.status===s?'green':'outline', onClick:()=>{ setStatus(modal.id,s); setModal(p=>({...p,status:s})); }}, s)
+          )
+        )
+      ),
+      e('div', { style:{ display:'flex', gap:10, paddingTop:8, borderTop:`1px solid ${T.border}` }},
+        e(Btn, { variant:'outline', small:true, onClick:()=>startEdit(modal) }, 'Modifica'),
+        e(Btn, { variant:'outline', small:true, style:{color:T.red,borderColor:T.red}, onClick:()=>del(modal.id) }, 'Elimina'),
+        e('div', { style:{ marginLeft:'auto' }}, e(Btn, { small:true, onClick:()=>setModal(null) }, 'Chiudi'))
+      )
+    )
+  );
+
+  return e('div', {},
+    e(PageTitle, { title:'Social Media', sub:'Calendario editoriale — solo Instagram.' }),
+    viewToggle,
+    view==='mese' && monthView,
+    view==='settimana' && weekView,
+    view==='lista' && listView,
+    modalNew,
+    modalView
+  );
+}
+
+
+function Palette() {
+  const [hex,    setHex]    = React.useState('#4A5E35');
+  const [rawHex, setRawHex] = React.useState('#4A5E35');
+  const [mood,   setMood]   = React.useState('originale');
+  const [saved,  setSaved]  = React.useState([]);
+  const [palName,setPalName]= React.useState('');
+  const [expanded,setExpanded] = React.useState(null);
+  const [toast,  setToast]  = React.useState(null);
+  const e = React.createElement;
+
+  function hexToHsl(h) {
+    let r=parseInt(h.slice(1,3),16)/255, g=parseInt(h.slice(3,5),16)/255, b=parseInt(h.slice(5,7),16)/255;
+    const max=Math.max(r,g,b), min=Math.min(r,g,b);
+    let hl,s,l=(max+min)/2;
+    if(max===min){hl=s=0;}
+    else{
+      const d=max-min; s=l>0.5?d/(2-max-min):d/(max+min);
+      switch(max){case r:hl=((g-b)/d+(g<b?6:0))/6;break;case g:hl=((b-r)/d+2)/6;break;case b:hl=((r-g)/d+4)/6;break;}
+    }
+    return [Math.round(hl*360),Math.round(s*100),Math.round(l*100)];
+  }
+  function hslToHex(h,s,l){
+    s/=100;l/=100;const a=s*Math.min(l,1-l);
+    const f=n=>{const k=(n+h/30)%12;const c=l-a*Math.max(Math.min(k-3,9-k,1),-1);return Math.round(255*c).toString(16).padStart(2,'0');};
+    return `#${f(0)}${f(8)}${f(4)}`;
+  }
+  function applyMood(h,s,l,mood){
+    switch(mood){
+      case 'pastello': return hslToHex(h,Math.min(s,42),Math.max(l,76));
+      case 'saturo':   return hslToHex(h,Math.min(s+22,95),Math.max(Math.min(l,52),32));
+      case 'scuro':    return hslToHex(h,Math.min(s+12,80),Math.min(l,28));
+      case 'neutro':   return hslToHex(h,Math.min(s,18),l);
+      default:         return hslToHex(h,s,l);
+    }
+  }
+  function contrast(hex){
+    const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+    return (r*299+g*587+b*114)/1000>140?'#1C1C1A':'#FFFFFF';
+  }
+  function isValid(h){ return /^#[0-9a-fA-F]{6}$/.test(h); }
+
+  function genHarmonies(base, mood){
+    const [h,s,l]=hexToHsl(base);
+    const mk=(hue,ds=0,dl=0)=>applyMood((hue+360)%360,Math.max(10,Math.min(100,s+ds)),Math.max(10,Math.min(92,l+dl)),mood);
+    return {
+      'Complementare':        [mk(h),mk(h,0,+14),mk((h+180)%360),mk((h+180)%360,0,+14)],
+      'Triadica':             [mk(h),mk((h+120)%360),mk((h+240)%360),mk(h,0,+20)],
+      'Analoga':              [mk(h),mk((h+30)%360),mk((h+330)%360),mk(h,0,+18)],
+      'Split-complementare':  [mk(h),mk((h+150)%360),mk((h+210)%360),mk(h,0,+22)],
+      'Tetradic':             [mk(h),mk((h+90)%360),mk((h+180)%360),mk((h+270)%360)],
+      'Monocromatica':        [mk(h,0,-22),mk(h,0,-8),mk(h,0,+10),mk(h,0,+26)],
+      'Accentuata':           [mk(h,0,+28),mk(h,0,+12),mk(h),mk((h+180)%360,-18)],
+    };
+  }
+
+  const harmonies = isValid(hex) ? genHarmonies(hex, mood) : null;
+
+  const copyHex = c => {
+    navigator.clipboard?.writeText(c);
+    setToast(c); setTimeout(()=>setToast(null),1400);
+  };
+
+  const MOODS = [
+    {v:'originale',l:'Originale'},{v:'pastello',l:'Pastello'},
+    {v:'saturo',l:'Saturo'},{v:'scuro',l:'Scuro'},{v:'neutro',l:'Neutro'},
+  ];
+
+  return e('div', {},
+    e(PageTitle, { title:'Palette Studio', sub:'Inserisci un hex — genera 7 armonie. Scegli il mood.' }),
+
+    // Input row
+    e(Card, { hover:false, style:{ marginBottom:28, padding:'20px 24px' }},
+      e('div', { style:{ display:'grid', gridTemplateColumns:'auto 1fr auto', gap:20, alignItems:'end', flexWrap:'wrap' }},
+        // color input
+        e('div', {},
+          e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:6 }}, 'Colore hex'),
+          e('div', { style:{ display:'flex', gap:8, alignItems:'center' }},
+            e('input', { type:'color', value:isValid(rawHex)?rawHex:'#4A5E35',
+              onChange:ev=>{ setRawHex(ev.target.value); setHex(ev.target.value); },
+              style:{ width:44, height:42, border:`2px solid ${T.border}`, borderRadius:3, cursor:'pointer', padding:2, background:'white' }
+            }),
+            e('input', { value:rawHex, onChange:ev=>{ setRawHex(ev.target.value); if(isValid(ev.target.value)) setHex(ev.target.value); },
+              placeholder:'#000000',
+              style:{
+                background:isValid(rawHex)?rawHex:T.white,
+                color:isValid(rawHex)?contrast(rawHex):T.ink,
+                border:`2px solid ${T.border}`, borderRadius:3,
+                padding:'10px 13px', fontFamily:MONO, fontSize:14,
+                outline:'none', width:130,
+              }
+            })
+          )
+        ),
+        // mood
+        e('div', {},
+          e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:6 }}, 'Mood'),
+          e('div', { style:{ display:'flex', gap:6, flexWrap:'wrap' }},
+            ...MOODS.map(m => e('button', { key:m.v, onClick:()=>setMood(m.v), style:{
+              fontFamily:DISPLAY, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.06em',
+              fontSize:11, padding:'7px 14px', borderRadius:3, cursor:'pointer', transition:'all .14s',
+              background:mood===m.v?T.green:'transparent',
+              color:mood===m.v?'#fff':T.grey,
+              border:`2px solid ${mood===m.v?T.green:T.border}`,
+            }}, m.l))
+          )
+        ),
+        // name
+        e(InputF, { label:'Nome palette (opz.)', value:palName, onChange:ev=>setPalName(ev.target.value), placeholder:'Es. Vineria autunno' })
+      )
+    ),
+
+    // Toast
+    toast && e('div', { style:{ position:'fixed', bottom:24, left:'50%', transform:'translateX(-50%)', background:T.ink, color:'#fff', padding:'8px 20px', borderRadius:100, fontFamily:MONO, fontSize:12, zIndex:999 }}, `Copiato: ${toast}`),
+
+    // Harmonies grid
+    harmonies && e('div', { style:{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(310px,1fr))', gap:16, marginBottom:40 }},
+      ...Object.entries(harmonies).map(([name, colors]) =>
+        e('div', { key:name, style:{ border:`1.5px solid ${T.border}`, borderRadius:4, overflow:'hidden', background:T.white, transition:'all .15s', cursor:'default' },
+          onMouseEnter:ev=>{ ev.currentTarget.style.borderColor=T.greyL; ev.currentTarget.style.boxShadow='0 6px 20px rgba(0,0,0,0.07)'; },
+          onMouseLeave:ev=>{ ev.currentTarget.style.borderColor=T.border; ev.currentTarget.style.boxShadow='none'; },
+        },
+          // strip
+          e('div', { style:{ display:'flex', height:68 }},
+            ...colors.map((c,i) =>
+              e('div', { key:i, onClick:()=>copyHex(c), style:{ flex:1, background:c, display:'flex', alignItems:'flex-end', justifyContent:'center', paddingBottom:4, cursor:'pointer', transition:'flex .18s' },
+                onMouseEnter:ev=>ev.currentTarget.style.flex='1.6',
+                onMouseLeave:ev=>ev.currentTarget.style.flex='1',
+              },
+                e('span', { style:{ fontFamily:MONO, fontSize:8, color:contrast(c), opacity:0.8 }}, c)
+              )
+            )
+          ),
+          e('div', { style:{ padding:'13px 16px', display:'flex', justifyContent:'space-between', alignItems:'center' }},
+            e('div', {},
+              e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:15, textTransform:'uppercase', letterSpacing:'0.04em' }}, name),
+              e('div', { style:{ fontSize:11, color:T.grey, fontFamily:MONO, marginTop:2 }}, `${mood} · ${colors.length} colori`)
+            ),
+            e(Btn, { small:true, variant:'green', onClick:()=>{ setSaved(s=>[...s,{ id:Date.now(), name:palName||`${name} — ${hex}`, harmony:name, mood, base:hex, colors }]); setPalName(''); }}, 'Salva')
+          )
+        )
+      )
+    ),
+
+    !harmonies && e(EmptyState, { title:'Inserisci un hex valido', sub:'Es: #4A5E35 — poi scegli il mood e vedi le armonie' }),
+
+    // Saved
+    saved.length>0 && e('div', {},
+      e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:24, textTransform:'uppercase', letterSpacing:'0.04em', marginBottom:20, paddingTop:16, borderTop:`2px solid ${T.border}` }}, 'Palette salvate'),
+      e('div', { style:{ display:'flex', flexDirection:'column', gap:12 }},
+        ...saved.map(p =>
+          e('div', { key:p.id, style:{ border:`1.5px solid ${T.border}`, borderRadius:4, overflow:'hidden', background:T.white }},
+            e('div', { onClick:()=>setExpanded(expanded===p.id?null:p.id), style:{ cursor:'pointer' }},
+              e('div', { style:{ display:'flex', height:48 }},
+                ...p.colors.map((c,i) => e('div', { key:i, style:{ flex:1, background:c } }))
+              ),
+              e('div', { style:{ padding:'11px 16px', display:'flex', alignItems:'center', gap:10 }},
+                e('div', { style:{ flex:1 }},
+                  e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:15, textTransform:'uppercase', letterSpacing:'0.04em' }}, p.name),
+                  e('div', { style:{ fontSize:10, color:T.grey, fontFamily:MONO }}, `${p.harmony} · ${p.mood} · base ${p.base}`)
+                ),
+                e('button', { onClick:ev=>{ ev.stopPropagation(); setSaved(s=>s.filter(x=>x.id!==p.id)); }, style:{ background:'none', border:'none', cursor:'pointer', color:T.grey, fontSize:18 }}, '×'),
+                e('span', { style:{ color:T.grey, fontSize:13 }}, expanded===p.id?'▲':'▼')
+              )
+            ),
+            expanded===p.id && e('div', { style:{ padding:'0 16px 16px', display:'flex', gap:8, flexWrap:'wrap' }},
+              ...p.colors.map((c,i) => e('div', { key:i, onClick:()=>copyHex(c), style:{ textAlign:'center', cursor:'pointer' }},
+                e('div', { style:{ width:52, height:52, background:c, borderRadius:3, border:`1.5px solid ${T.border}` }}),
+                e('div', { style:{ fontFamily:MONO, fontSize:9, color:T.grey, marginTop:4 }}, c)
+              ))
+            )
+          )
+        )
+      )
+    )
+  );
+}
+
+
+// ── VOGLER ARC COMPONENT
+function VoglerArc() {
+  const e = React.createElement;
+  const stages = [
+    { n:'Mondo ordinario',    pct:0,   desc:'Il protagonista nel suo mondo familiare' },
+    { n:'Chiamata avventura', pct:13,  desc:'Un evento spezza l\'equilibrio' },
+    { n:'Rifiuto',            pct:21,  desc:'Resistenza al cambiamento' },
+    { n:'Mentore',            pct:29,  desc:'Aiuto, strumenti, coraggio' },
+    { n:'Varco soglia',       pct:37,  desc:'Impegno nel viaggio' },
+    { n:'Test/Alleati',       pct:47,  desc:'Prove nel mondo speciale' },
+    { n:'Caverna più profonda',pct:58, desc:'Avvicinarsi al pericolo massimo' },
+    { n:'Prova suprema',      pct:67,  desc:'Morte e rinascita' },
+    { n:'Ricompensa',         pct:75,  desc:'Acquisizione del tesoro' },
+    { n:'Via del ritorno',    pct:83,  desc:'Ritorno con conseguenze' },
+    { n:'Resurrezione',       pct:92,  desc:'Ultima prova — trasformazione' },
+    { n:'Ritorno con elisir', pct:100, desc:'Il dono al mondo' },
+  ];
+
+  const [active, setActive] = React.useState(null);
+
+  // Build an SVG arc
+  const W = 700, H = 120, PAD = 40;
+  const pts = stages.map(s => ({
+    ...s,
+    x: PAD + (s.pct/100) * (W - PAD*2),
+    y: s.pct < 50
+      ? H - 20 - (s.pct/50) * (H - 50)
+      : H - 20 - ((100-s.pct)/50) * (H - 50),
+  }));
+
+  const path = pts.map((p,i) => `${i===0?'M':'L'}${p.x},${p.y}`).join(' ');
+
+  return e('div', { style:{ background:T.ink, borderRadius:4, padding:'20px 24px 16px', marginBottom:28 }},
+    e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.14em', textTransform:'uppercase', color:T.greenL, marginBottom:4 }}, 'Il viaggio dell\'eroe — Christopher Vogler'),
+    e('div', { style:{ fontSize:12, color:'#888', fontFamily:BODY, marginBottom:16, lineHeight:1.5 }},
+      'Passa sopra ogni tappa per il dettaglio. Usalo come mappa per qualsiasi storia tu stia raccontando.'
+    ),
+    e('div', { style:{ overflowX:'auto' }},
+      e('svg', { viewBox:`0 0 ${W} ${H+20}`, style:{ width:'100%', minWidth:440, display:'block' }, preserveAspectRatio:'xMidYMid meet' },
+        // gradient fill under curve
+        e('defs', {},
+          e('linearGradient', { id:'arcgrad', x1:'0%', y1:'0%', x2:'100%', y2:'0%' },
+            e('stop', { offset:'0%',   stopColor:T.green,  stopOpacity:'0.3' }),
+            e('stop', { offset:'50%',  stopColor:T.redM,   stopOpacity:'0.4' }),
+            e('stop', { offset:'100%', stopColor:T.green,  stopOpacity:'0.3' }),
+          )
+        ),
+        e('path', { d:`${path} L${pts[pts.length-1].x},${H} L${pts[0].x},${H} Z`, fill:'url(#arcgrad)', stroke:'none' }),
+        e('path', { d:path, fill:'none', stroke:T.greenL, strokeWidth:2 }),
+        // dots
+        ...pts.map((p,i) =>
+          e('g', { key:i, style:{ cursor:'pointer' },
+            onMouseEnter:()=>setActive(i), onMouseLeave:()=>setActive(null) },
+            e('circle', { cx:p.x, cy:p.y, r:5,
+              fill:active===i?T.redM:T.green, stroke:T.paper, strokeWidth:2 }),
+            active===i && e('g', {},
+              e('rect', { x:Math.min(p.x-70, W-160), y:Math.max(p.y-52,4), width:150, height:44, rx:3, fill:T.ink, stroke:T.greyL, strokeWidth:1 }),
+              e('text', { x:Math.min(p.x-70,W-160)+8, y:Math.max(p.y-52,4)+16, fontFamily:DISPLAY, fontWeight:700, fontSize:10, fill:'#fff', letterSpacing:'0.06em', textTransform:'uppercase' }, p.n),
+              e('text', { x:Math.min(p.x-70,W-160)+8, y:Math.max(p.y-52,4)+30, fontFamily:BODY, fontSize:9, fill:'#aaa' }, p.desc)
+            ),
+            // label below
+            e('text', { x:p.x, y:H+16, textAnchor:'middle', fontFamily:MONO, fontSize:7, fill:'#666', letterSpacing:'0.04em' },
+              p.n.split(' ')[0]
+            )
+          )
+        )
+      )
+    )
+  );
+}
+
+// ── ARTICLE TYPES
+const TYPES = {
+  'Saggio': {
+    color: T.green,
+    desc: 'Argomentazione con tesi, antitesi, sintesi.',
+    questions: [
+      'Qual è la tesi — un\'affermazione che possa essere falsificata? Formulala in una sola frase precisa.',
+      'Qual è l\'obiezione più intelligente alla tua tesi? Descrivi la posizione avversaria al suo meglio, non al suo peggio.',
+      'Che cosa ti ha fatto cambiare idea (o potrebbe farlo) rispetto a questo argomento? Dove sono le tue zone cieche?',
+      'Che cosa vedono i tuoi riferimenti teorici che la saggistica popolare non vede? Qual è il contributo specifico della teoria?',
+      'Se dovessi tagliare tutto tranne una sola idea da portare a casa, quale sarebbe? Questo è il tuo centro di gravità.',
+      'In che modo la tua conclusione cambia qualcosa — nel pensiero del lettore, nella pratica, nel campo disciplinare?',
+    ],
+    sections: ['Tesi & inquadramento','Contesto teorico','Sviluppo argomentativo','Antitesi & confutazione','Sintesi & conclusioni'],
+  },
+  'Scrittura Creativa': {
+    color: '#7A3A6B',
+    desc: 'Prosa, racconto, frammento.',
+    questions: [
+      'Qual è l\'immagine sensoriale precisa da cui tutto nasce? Non un tema astratto — un oggetto, una luce, un suono concreto.',
+      'Chi è il corpo che abita la storia? Che cosa vuole e che cosa teme, anche inconsapevolmente?',
+      'Dove è la tensione irrisolvibile — non il conflitto da risolvere, ma la contraddizione da abitare?',
+      'Qual è la temperatura emotiva della voce narrante? Distaccata? Ferita? Ironica? Come si sente il lettore dopo 3 righe?',
+      'Cosa non dici esplicitamente ma vuoi che il lettore senta? Dove lavora il silenzio?',
+    ],
+    sections: ['Incipit & immagine-nucleo','Sviluppo e movimento','Punto di svolta','Chiusura o apertura'],
+  },
+  'Rivista': {
+    color: T.red,
+    desc: 'Feature, reportage, profilo.',
+    questions: [
+      'Qual è l\'angolo che nessun altro ha preso su questo soggetto? Perché adesso, perché tu, perché questo?',
+      'Hai una scena di apertura — un momento concreto, un luogo fisico, un personaggio in azione? Il lettore deve atterrare da qualche parte.',
+      'Qual è la tensione strutturale del pezzo — il "but" che tieni nascosto fino al momento giusto?',
+      'Chi è la fonte più scomoda, quella che complica la tua lettura? Come la usi per guadagnare credibilità?',
+      'Che cosa vuole fare il lettore subito dopo aver finito di leggere? Questa è la misura del tuo pezzo.',
+    ],
+    sections: ['Hook & apertura in scena','Background & contesto','Il cuore narrativo','Voci & frizioni','Chiusura a effetto'],
+  },
+  'Art. Filosofico': {
+    color: '#4A3A7A',
+    desc: 'Analisi concettuale rigorosa.',
+    questions: [
+      'Qual è la domanda filosofica formulata con la massima precisione possibile? Quali termini stai usando in senso tecnico?',
+      'Perché questo problema è filosoficamente interessante adesso — e non solo storicamente rilevante?',
+      'Dove si trova lo snodo nascosto dell\'argomento tradizionale su questo tema — il presupposto non dichiarato che puoi contestare?',
+      'Qual è il contro-esempio più potente alla tua posizione? Come lo tratti senza deflettere?',
+      'Come cambia il panorama concettuale se la tua analisi è corretta? Quali altre domande si aprono?',
+      'Dove ti fermi consapevolmente — cosa esula dalla tua analisi e perché la delimitazione è onesta?',
+    ],
+    sections: ['Formulazione del problema','Status quaestionis','Analisi e tesi','Obiezioni & risposte','Conclusioni'],
+  },
+  'Recensione Film': {
+    color: '#7A4A1A',
+    desc: 'Critica cinematografica.',
+    questions: [
+      'Qual è la domanda che il film pone — non il tema, ma la domanda irrisolta che ti lascia addosso?',
+      'Com\'è usato il tempo nel montaggio? Dove accelera, dove rallenta, dove si ferma — e cosa significa?',
+      'Identifica un\'inquadratura o una sequenza che contiene il film in miniatura. Perché è quella?',
+      'Cosa fa il film che nessun altro film ha fatto nello stesso modo? Qual è la sua firma stilistica irriducibile?',
+      'Con quali film, registi o tradizioni entra in dialogo — consapevolmente o no? Cosa eredita e cosa rifiuta?',
+      'Se dovessi difendere il film di fronte a un critico ostile, qual è l\'argomento più forte che potresti usare?',
+    ],
+    sections: ['Prima impressione & domanda centrale','Analisi visiva e di montaggio','Sceneggiatura e struttura','Lettura critica e dialogo','Giudizio'],
+  },
+};
+
+function Articoli() {
+  const [articles, setArticles] = React.useState([]);
+  const [editing,  setEditing]  = React.useState(null);
+  const [type,     setType]     = React.useState('Saggio');
+  const fileRef = React.useRef();
+  const e = React.createElement;
+
+  const guide = TYPES[type];
+
+  const newDraft = () => setEditing({ id:null, type, title:'', photo:null, answers:{}, body:'', date:new Date().toLocaleDateString('it-IT') });
+  const openEdit = a => { setType(a.type); setEditing({...a}); };
+  const handlePhoto = ev => {
+    const f=ev.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=e2=>setEditing(d=>({...d,photo:e2.target.result}));
+    r.readAsDataURL(f);
+  };
+  const save = () => {
+    if(!editing.title.trim()) return;
+    const a={...editing,type,id:editing.id||Date.now()};
+    setArticles(prev=>editing.id?prev.map(x=>x.id===a.id?a:x):[a,...prev]);
+    setEditing(null);
+  };
+
+  // ── LIST VIEW
+  if(!editing) return e('div', {},
+    e(PageTitle, { title:'Articoli & Scrittura', sub:'Ogni tipo di testo ha le sue domande.' }),
+    e(VoglerArc),
+    e('div', { style:{ marginBottom:24 }}, e(Btn, { onClick:newDraft, variant:'green' }, '+ Nuovo articolo')),
+    articles.length===0
+      ? e(EmptyState, { title:'Nessun articolo', sub:'Inizia a scrivere — le domande ti guidano', action:e(Btn,{onClick:newDraft,variant:'green'},'+ Scrivi') })
+      : e('div', { style:{ display:'flex', flexDirection:'column', gap:12 }},
+          ...articles.map(a => {
+            const g=TYPES[a.type];
+            return e('div', { key:a.id, onClick:()=>openEdit(a), style:{
+              border:`1.5px solid ${T.border}`, borderRadius:4, overflow:'hidden',
+              background:T.white, cursor:'pointer', transition:'all .15s',
+            },
+              onMouseEnter:ev=>{ ev.currentTarget.style.borderColor=T.greyL; ev.currentTarget.style.boxShadow='0 6px 20px rgba(0,0,0,0.07)'; },
+              onMouseLeave:ev=>{ ev.currentTarget.style.borderColor=T.border; ev.currentTarget.style.boxShadow='none'; },
+            },
+              a.photo
+                ? e('div', { style:{ height:140, background:`url(${a.photo}) center/cover`, position:'relative' }},
+                    e('div', { style:{ position:'absolute', inset:0, background:'linear-gradient(to bottom, transparent 30%, rgba(0,0,0,0.7))' }}),
+                    e('div', { style:{ position:'absolute', bottom:14, left:16, right:16, color:'#fff', fontFamily:DISPLAY, fontWeight:800, fontSize:18, textTransform:'uppercase', letterSpacing:'0.04em' }}, a.title)
+                  )
+                : e('div', { style:{ height:5, background:g.color }}),
+              e('div', { style:{ padding:'14px 18px', display:'flex', gap:12, alignItems:'center' }},
+                e('div', { style:{ background:g.color+'18', color:g.color, border:`1px solid ${g.color}30`, borderRadius:2, padding:'4px 10px', fontFamily:MONO, fontSize:10, letterSpacing:'0.1em', flexShrink:0 }}, a.type.toUpperCase()),
+                e('div', { style:{ flex:1 }},
+                  !a.photo && e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:17, textTransform:'uppercase', letterSpacing:'0.03em', marginBottom:4 }}, a.title),
+                  e('div', { style:{ fontSize:12, color:T.grey }}, a.body?.slice(0,100)+(a.body?.length>100?'…':'') || g.desc)
+                ),
+                e('div', { style:{ fontSize:11, color:T.grey, fontFamily:MONO, flexShrink:0 }}, a.date),
+                e('button', { onClick:ev=>{ ev.stopPropagation(); setArticles(prev=>prev.filter(x=>x.id!==a.id)); },
+                  style:{ background:'none', border:'none', cursor:'pointer', color:T.grey, fontSize:18, flexShrink:0, marginLeft:8 }}, '×')
+              )
+            );
+          })
+        )
+  );
+
+  // ── EDITOR VIEW
+  return e('div', {},
+    e('div', { style:{ display:'flex', gap:10, alignItems:'center', marginBottom:24, flexWrap:'wrap' }},
+      e(Btn, { variant:'outline', small:true, onClick:()=>setEditing(null) }, '← Torna'),
+      e('div', { style:{ fontFamily:MONO, fontSize:10, color:T.grey, letterSpacing:'0.12em', textTransform:'uppercase' }}, editing.id?'Modifica':'Nuovo articolo')
+    ),
+
+    // Type picker
+    e('div', { style:{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:28, paddingBottom:20, borderBottom:`2px solid ${T.border}` }},
+      ...Object.entries(TYPES).map(([t,info]) =>
+        e('button', { key:t, onClick:()=>setType(t), style:{
+          border:`2px solid ${type===t?info.color:T.border}`,
+          background: type===t ? info.color+'14' : 'transparent',
+          color: type===t ? info.color : T.grey,
+          borderRadius:3, padding:'7px 16px',
+          fontFamily:DISPLAY, fontWeight:700, textTransform:'uppercase',
+          letterSpacing:'0.06em', fontSize:12,
+          cursor:'pointer', transition:'all .14s',
+        }}, t)
+      )
+    ),
+
+    // Hero image / title area
+    e('div', { style:{ position:'relative', marginBottom:28 }},
+      editing.photo
+        ? e('div', { style:{ position:'relative', borderRadius:4, overflow:'hidden', height:280 }},
+            e('img', { src:editing.photo, alt:'', style:{ width:'100%', height:'100%', objectFit:'cover' }}),
+            e('div', { style:{ position:'absolute', inset:0, background:'linear-gradient(to bottom, transparent 35%, rgba(0,0,0,0.72))' }}),
+            e('input', { value:editing.title, onChange:ev=>setEditing(d=>({...d,title:ev.target.value})),
+              placeholder:'TITOLO...',
+              style:{
+                position:'absolute', bottom:20, left:20, right:20,
+                background:'transparent', border:'none', borderBottom:'2px solid rgba(255,255,255,0.4)',
+                color:'#fff', fontFamily:DISPLAY, fontWeight:800, textTransform:'uppercase',
+                letterSpacing:'0.04em', fontSize:'clamp(20px,4vw,32px)', outline:'none',
+              }
+            }),
+            e('button', { onClick:()=>setEditing(d=>({...d,photo:null})), style:{ position:'absolute', top:12, right:12, background:'rgba(0,0,0,0.5)', color:'#fff', border:'none', borderRadius:'50%', width:28, height:28, cursor:'pointer', fontSize:14 }}, '×')
+          )
+        : e('div', { style:{ marginBottom:16 }},
+            e(InputF, { label:'Titolo', value:editing.title, onChange:ev=>setEditing(d=>({...d,title:ev.target.value})), placeholder:'TITOLO DELL\'ARTICOLO...' })
+          ),
+      e('div', { style:{ marginTop:10 }},
+        e(Btn, { variant:'outline', small:true, onClick:()=>fileRef.current.click() }, editing.photo?'Cambia immagine':'+ Immagine di copertina'),
+        e('input', { ref:fileRef, type:'file', accept:'image/*', onChange:handlePhoto, style:{ display:'none' }})
+      )
+    ),
+
+    // Vogler mini reminder
+    e('div', { style:{ background:T.paper, border:`1.5px solid ${T.border}`, borderRadius:3, padding:'10px 16px', marginBottom:28, borderLeft:`4px solid ${guide.color}` }},
+      e('div', { style:{ fontFamily:MONO, fontSize:9, letterSpacing:'0.14em', textTransform:'uppercase', color:guide.color, marginBottom:3 }}, 'Promemoria arco narrativo'),
+      e('div', { style:{ fontSize:12, color:T.grey, fontFamily:BODY, lineHeight:1.5 }}, 'Ogni storia — anche un\'analisi — ha un inizio (il mondo ordinario / il problema), un centro (la prova suprema / l\'argomento centrale), una risoluzione. Dove si trova il tuo testo nell\'arco?')
+    ),
+
+    // Questions
+    e('div', { style:{ background:T.ink, borderRadius:4, padding:'22px 26px', marginBottom:28, borderLeft:`5px solid ${guide.color}` }},
+      e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.14em', textTransform:'uppercase', color:guide.color, marginBottom:4 }}, 'Domande di struttura'),
+      e('div', { style:{ fontSize:12, color:'#888', fontFamily:BODY, lineHeight:1.6, marginBottom:22 }}, 'Rispondi per te, non per il testo. Sono leve per sbloccare il pensiero.'),
+      e('div', { style:{ display:'flex', flexDirection:'column', gap:18 }},
+        ...guide.questions.map((q,i) =>
+          e('div', { key:i },
+            e('div', { style:{ display:'flex', gap:10, marginBottom:6, alignItems:'baseline' }},
+              e('span', { style:{ fontFamily:MONO, fontSize:11, color:guide.color, flexShrink:0 }}, `${String(i+1).padStart(2,'0')}`),
+              e('span', { style:{ fontFamily:BODY, fontSize:14, color:'#eee', lineHeight:1.5 }}, q)
+            ),
+            e('textarea', { value:editing.answers[i]||'', rows:2,
+              onChange:ev=>setEditing(d=>({...d,answers:{...d.answers,[i]:ev.target.value}})),
+              placeholder:'...',
+              style:{
+                background:'rgba(255,255,255,0.06)', border:`1px solid rgba(255,255,255,0.1)`,
+                borderRadius:3, padding:'10px 13px', color:'#eee',
+                fontFamily:BODY, fontSize:13, lineHeight:1.65, outline:'none',
+                width:'100%', resize:'vertical',
+              }
+            })
+          )
+        )
+      )
+    ),
+
+    // FREE WRITING — like notes, no boxes
+    e('div', { style:{ marginBottom:32 }},
+      e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:22, textTransform:'uppercase', letterSpacing:'0.04em', marginBottom:6, color:T.ink }}, 'Scrivi'),
+      e('div', { style:{ fontSize:12, color:T.grey, fontFamily:BODY, marginBottom:16, lineHeight:1.5 }},
+        `Sezioni suggerite: ${guide.sections.join(' · ')}`
+      ),
+      e('textarea', { value:editing.body||'', rows:24,
+        onChange:ev=>setEditing(d=>({...d,body:ev.target.value})),
+        placeholder:'Inizia a scrivere...\n\nNon ci sono riquadri. Scrivi come sulle note — in modo fluido. Puoi usare le sezioni suggerite come titoli di paragrafo o ignorarle del tutto.',
+        style:{
+          background:T.white, border:'none', borderBottom:`2px solid ${T.border}`,
+          borderRadius:0, padding:'20px 0', fontFamily:BODY,
+          fontSize:16, color:T.ink, outline:'none',
+          width:'100%', resize:'vertical', lineHeight:1.9,
+          boxShadow:'none',
+        }
+      })
+    ),
+
+    e('div', { style:{ display:'flex', gap:12, paddingTop:20, borderTop:`1.5px solid ${T.border}` }},
+      e(Btn, { variant:'outline', onClick:()=>setEditing(null) }, 'Annulla'),
+      e(Btn, { variant:'green', onClick:save }, 'Salva articolo')
+    )
+  );
+}
+
+
+function Moodboard() {
+  const [boards,   setBoards]   = React.useState([]);
+  const [active,   setActive]   = React.useState(null);
+  const [modal,    setModal]    = React.useState(null);
+  const [newName,  setNewName]  = React.useState('');
+  const [iType,    setIType]    = React.useState('image');
+  const [iText,    setIText]    = React.useState('');
+  const [iBg,      setIBg]      = React.useState('#FFFFFF');
+  const [iColor,   setIColor]   = React.useState('#1C1C1A');
+  const [iSize,    setISize]    = React.useState('medium');
+  const [iPhoto,   setIPhoto]   = React.useState(null);
+  const fileRef = React.useRef();
+  const e = React.createElement;
+
+  const SIZES = { small:{w:150,h:130}, medium:{w:230,h:190}, large:{w:320,h:250}, wide:{w:360,h:170}, tall:{w:190,h:290} };
+  const BG_COLS   = ['#FFFFFF','#1C1C1A','#F7F4EE','#EBF0E4','#F0E4E4','#EDE8F5','#FFF8E0','#E8F2FF'];
+  const TEXT_COLS = ['#1C1C1A','#FFFFFF','#4A5E35','#7A1E1E','#7A3A6B','#4A3A7A','#7A4A1A'];
+  const rnd = (a,b) => Math.floor(Math.random()*(b-a)+a);
+
+  const board = boards.find(b=>b.id===active);
+
+  const createBoard = () => {
+    if(!newName.trim()) return;
+    const id=Date.now();
+    setBoards(bs=>[...bs,{ id, name:newName, items:[], date:new Date().toLocaleDateString('it-IT') }]);
+    setActive(id); setNewName(''); setModal(null);
+  };
+  const delBoard = id => { setBoards(bs=>bs.filter(b=>b.id!==id)); if(active===id) setActive(null); };
+
+  const handlePhoto = ev => {
+    const f=ev.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=e2=>setIPhoto(e2.target.result);
+    r.readAsDataURL(f);
+  };
+
+  const addItem = () => {
+    if(iType==='image' && !iPhoto) return;
+    if(iType==='text'  && !iText.trim()) return;
+    const {w,h}=SIZES[iSize];
+    setBoards(bs=>bs.map(b=>b.id===active?{...b,items:[...b.items,{
+      id:Date.now(), type:iType, text:iText, bg:iBg, color:iColor,
+      photo:iPhoto, size:iSize, w, h,
+      x:rnd(20,280), y:rnd(20,180), rotation:rnd(-4,5),
+    }]}:b));
+    setIPhoto(null); setIText(''); setModal(null);
+  };
+
+  const delItem = itemId => setBoards(bs=>bs.map(b=>b.id===active?{...b,items:b.items.filter(i=>i.id!==itemId)}:b));
+
+  // DRAG
+  const onMouseDown = (ev, itemId) => {
+    ev.preventDefault();
+    const sx=ev.clientX, sy=ev.clientY;
+    const it=board.items.find(i=>i.id===itemId);
+    const ox=it.x, oy=it.y;
+    const onMove = e2 => {
+      setBoards(bs=>bs.map(b=>b.id===active?{...b,items:b.items.map(i=>i.id===itemId?{...i,x:ox+(e2.clientX-sx),y:oy+(e2.clientY-sy)}:i)}:b));
+    };
+    const onUp = ()=>{ window.removeEventListener('mousemove',onMove); window.removeEventListener('mouseup',onUp); };
+    window.addEventListener('mousemove',onMove);
+    window.addEventListener('mouseup',onUp);
+  };
+
+  // ── BOARDS LIST
+  if(!active) return e('div', {},
+    e(PageTitle, { title:'Moodboard', sub:'Crea tavole visive con immagini e testo.' }),
+    e('div', { style:{ marginBottom:24 }}, e(Btn, { onClick:()=>{ setNewName(''); setModal('new-board'); }, variant:'green' }, '+ Nuovo moodboard')),
+    boards.length===0
+      ? e(EmptyState, { title:'Nessun moodboard', sub:'Crea il primo — trascina immagini e testi liberamente.', action:e(Btn,{onClick:()=>{ setNewName(''); setModal('new-board'); },variant:'green'},'+ Crea') })
+      : e('div', { style:{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(270px,1fr))', gap:16 }},
+          ...boards.map(b => {
+            const prev=b.items.find(i=>i.photo);
+            return e('div', { key:b.id, onClick:()=>setActive(b.id), style:{
+              border:`1.5px solid ${T.border}`, borderRadius:4, overflow:'hidden',
+              background:T.white, cursor:'pointer', transition:'all .15s',
+            },
+              onMouseEnter:ev=>{ ev.currentTarget.style.borderColor=T.greyL; ev.currentTarget.style.boxShadow='0 6px 20px rgba(0,0,0,0.07)'; },
+              onMouseLeave:ev=>{ ev.currentTarget.style.borderColor=T.border; ev.currentTarget.style.boxShadow='none'; },
+            },
+              e('div', { style:{ height:150, background:prev?`url(${prev.photo}) center/cover`:'#F0EDE8', display:'flex', alignItems:'center', justifyContent:'center' }},
+                !prev && e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:32, color:T.greyL, textTransform:'uppercase', letterSpacing:'0.06em' }}, 'MB')
+              ),
+              e('div', { style:{ padding:'13px 16px', display:'flex', alignItems:'center', gap:10 }},
+                e('div', { style:{ flex:1 }},
+                  e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:16, textTransform:'uppercase', letterSpacing:'0.04em' }}, b.name),
+                  e('div', { style:{ fontSize:11, color:T.grey, fontFamily:MONO }}, `${b.items.length} elementi · ${b.date}`)
+                ),
+                e('button', { onClick:ev=>{ ev.stopPropagation(); delBoard(b.id); }, style:{ background:'none', border:'none', cursor:'pointer', color:T.grey, fontSize:18 }}, '×')
+              )
+            );
+          })
+        ),
+
+    modal==='new-board' && e('div', { onClick:()=>setModal(null), style:{ position:'fixed', inset:0, background:'rgba(28,28,26,0.65)', backdropFilter:'blur(6px)', zIndex:500, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }},
+      e('div', { onClick:ev=>ev.stopPropagation(), style:{ background:T.paper, borderRadius:4, border:`1.5px solid ${T.border}`, width:'100%', maxWidth:380, padding:28 }},
+        e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:22, textTransform:'uppercase', letterSpacing:'0.04em', marginBottom:20 }}, 'Nuovo moodboard'),
+        e('input', { autoFocus:true, value:newName, onChange:ev=>setNewName(ev.target.value), onKeyDown:ev=>ev.key==='Enter'&&createBoard(),
+          placeholder:'Nome del moodboard...',
+          style:{ background:T.white, border:`2px solid ${T.border}`, borderRadius:3, padding:'11px 13px', fontFamily:BODY, fontSize:15, color:T.ink, outline:'none', width:'100%', marginBottom:16 }
+        }),
+        e('div', { style:{ display:'flex', gap:10, justifyContent:'flex-end' }},
+          e(Btn, { variant:'outline', onClick:()=>setModal(null) }, 'Annulla'),
+          e(Btn, { variant:'green', onClick:createBoard }, 'Crea')
+        )
+      )
+    )
+  );
+
+  // ── CANVAS
+  return e('div', {},
+    e('div', { style:{ display:'flex', gap:10, alignItems:'center', marginBottom:20, flexWrap:'wrap' }},
+      e(Btn, { variant:'outline', small:true, onClick:()=>setActive(null) }, '← Moodboard'),
+      e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:20, textTransform:'uppercase', letterSpacing:'0.04em', flex:1 }}, board.name),
+      e(Btn, { variant:'green', onClick:()=>{ setIType('image'); setIText(''); setIBg('#FFFFFF'); setIColor('#1C1C1A'); setISize('medium'); setIPhoto(null); setModal('add'); }}, '+ Aggiungi')
+    ),
+
+    // Canvas
+    e('div', { style:{
+      position:'relative', width:'100%', height:680, minHeight:400,
+      background:'#F4F1EB',
+      backgroundImage:'radial-gradient(circle, #CBC7BE 1px, transparent 1px)',
+      backgroundSize:'22px 22px',
+      borderRadius:4, border:`1.5px solid ${T.border}`, overflow:'hidden', userSelect:'none',
+    }},
+      board.items.length===0 && e('div', { style:{ position:'absolute', inset:0, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', gap:12 }},
+        e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:28, textTransform:'uppercase', color:T.greyL, letterSpacing:'0.06em' }}, 'Board vuoto'),
+        e('div', { style:{ fontSize:14, color:T.grey, fontFamily:BODY }}, 'Aggiungi immagini e blocchi testo'),
+        e(Btn, { small:true, variant:'green', onClick:()=>setModal('add') }, '+ Aggiungi')
+      ),
+      ...board.items.map(item =>
+        e('div', { key:item.id, onMouseDown:ev=>onMouseDown(ev,item.id), style:{
+          position:'absolute', left:item.x, top:item.y, width:item.w, height:item.h,
+          transform:`rotate(${item.rotation}deg)`, cursor:'grab',
+          border:`1.5px solid rgba(0,0,0,0.14)`, borderRadius:3,
+          boxShadow:'2px 4px 14px rgba(0,0,0,0.1)', overflow:'hidden',
+          background:item.bg, zIndex:10,
+        }},
+          item.type==='image' && item.photo && e('img', { src:item.photo, alt:'', style:{ width:'100%', height:'100%', objectFit:'cover', display:'block', pointerEvents:'none' }}),
+          item.type==='text' && e('div', { style:{ width:'100%', height:'100%', display:'flex', alignItems:'center', justifyContent:'center', padding:14, color:item.color, fontFamily:DISPLAY, fontWeight:800, fontSize:15, lineHeight:1.4, textAlign:'center', textTransform:'uppercase', letterSpacing:'0.04em' }}, item.text),
+          e('button', { onClick:()=>delItem(item.id), style:{ position:'absolute', top:4, right:4, background:'rgba(0,0,0,0.55)', color:'#fff', border:'none', borderRadius:'50%', width:20, height:20, fontSize:12, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', opacity:0, transition:'opacity .15s' },
+            onMouseEnter:ev=>ev.currentTarget.style.opacity='1',
+            onMouseLeave:ev=>ev.currentTarget.style.opacity='0',
+          }, '×')
+        )
+      )
+    ),
+
+    // ADD MODAL
+    modal==='add' && e('div', { onClick:()=>setModal(null), style:{ position:'fixed', inset:0, background:'rgba(28,28,26,0.65)', backdropFilter:'blur(6px)', zIndex:500, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }},
+      e('div', { onClick:ev=>ev.stopPropagation(), style:{ background:T.paper, borderRadius:4, border:`1.5px solid ${T.border}`, width:'100%', maxWidth:500, maxHeight:'90vh', overflow:'auto', padding:26 }},
+        e('div', { style:{ fontFamily:DISPLAY, fontWeight:800, fontSize:20, textTransform:'uppercase', letterSpacing:'0.04em', marginBottom:20 }}, 'Aggiungi elemento'),
+
+        // type toggle
+        e('div', { style:{ display:'flex', border:`2px solid ${T.ink}`, overflow:'hidden', borderRadius:3, marginBottom:20, width:'fit-content' }},
+          [['image','Immagine'],['text','Testo']].map(([v,l]) =>
+            e('button', { key:v, onClick:()=>setIType(v), style:{ background:iType===v?T.ink:'transparent', color:iType===v?'#fff':T.grey, border:'none', padding:'7px 20px', fontFamily:DISPLAY, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.06em', fontSize:12, cursor:'pointer', transition:'all .14s' }}, l)
+          )
+        ),
+
+        e('div', { style:{ display:'flex', flexDirection:'column', gap:14 }},
+          iType==='image' && e('div', {},
+            e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:6 }}, 'Immagine'),
+            iPhoto
+              ? e('div', { style:{ position:'relative', borderRadius:3, overflow:'hidden', height:160 }},
+                  e('img', { src:iPhoto, alt:'', style:{ width:'100%', height:'100%', objectFit:'cover' }}),
+                  e('button', { onClick:()=>setIPhoto(null), style:{ position:'absolute', top:8, right:8, background:'rgba(0,0,0,0.55)', color:'#fff', border:'none', borderRadius:'50%', width:24, height:24, cursor:'pointer' }}, '×')
+                )
+              : e('div', { onClick:()=>fileRef.current.click(), style:{ border:`2px dashed ${T.border}`, borderRadius:3, height:90, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', fontSize:13, color:T.grey, fontFamily:BODY }}, 'Carica immagine')
+          ),
+          e('input', { ref:fileRef, type:'file', accept:'image/*', onChange:handlePhoto, style:{ display:'none' }}),
+
+          iType==='text' && e('div', { style:{ display:'flex', flexDirection:'column', gap:12 }},
+            e('div', {},
+              e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:6 }}, 'Testo'),
+              e('textarea', { value:iText, onChange:ev=>setIText(ev.target.value), placeholder:'Scrivi il testo...', rows:3, style:{ background:T.white, border:`1.5px solid ${T.border}`, borderRadius:3, padding:'10px 13px', fontFamily:BODY, fontSize:14, color:T.ink, outline:'none', width:'100%', resize:'none' }})
+            ),
+            e('div', {},
+              e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:6 }}, 'Sfondo'),
+              e('div', { style:{ display:'flex', gap:6, flexWrap:'wrap' }},
+                ...BG_COLS.map(c => e('div', { key:c, onClick:()=>setIBg(c), style:{ width:30,height:30,background:c,borderRadius:3,border:`2px solid ${iBg===c?T.ink:T.border}`,cursor:'pointer' }}))
+              )
+            ),
+            e('div', {},
+              e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:6 }}, 'Colore testo'),
+              e('div', { style:{ display:'flex', gap:6, flexWrap:'wrap' }},
+                ...TEXT_COLS.map(c => e('div', { key:c, onClick:()=>setIColor(c), style:{ width:30,height:30,background:c,borderRadius:3,border:`2px solid ${iColor===c?T.red:T.border}`,cursor:'pointer' }}))
+              )
+            )
+          ),
+
+          // size
+          e('div', {},
+            e('div', { style:{ fontFamily:MONO, fontSize:10, letterSpacing:'0.12em', textTransform:'uppercase', color:T.grey, marginBottom:6 }}, 'Dimensione'),
+            e('div', { style:{ display:'flex', gap:6, flexWrap:'wrap' }},
+              ...Object.keys(SIZES).map(s => e('button', { key:s, onClick:()=>setISize(s), style:{
+                border:`2px solid ${iSize===s?T.ink:T.border}`, background:iSize===s?T.ink:'transparent',
+                color:iSize===s?'#fff':T.grey, borderRadius:3, padding:'5px 14px',
+                fontFamily:DISPLAY, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.06em', fontSize:11, cursor:'pointer',
+              }}, s))
+            )
+          ),
+
+          e('div', { style:{ display:'flex', gap:10, justifyContent:'flex-end', paddingTop:8, borderTop:`1px solid ${T.border}` }},
+            e(Btn, { variant:'outline', onClick:()=>setModal(null) }, 'Annulla'),
+            e(Btn, { variant:'green', onClick:addItem }, 'Aggiungi al board')
+          )
+        )
+      )
+    )
+  );
+}
+
+
+
+const NAV = [
+  { id:'social',    label:'Social Media' },
+  { id:'palette',   label:'Palette' },
+  { id:'articoli',  label:'Articoli' },
+  { id:'moodboard', label:'Moodboard' },
+];
+
+function App() {
+  const [sec, setSec] = React.useState('social');
+  const e = React.createElement;
+  return e('div', { style:{ minHeight:'100vh', background:'#F7F4EE' }},
+    e('nav', { style:{
+      background:'#1C1C1A', display:'flex', alignItems:'stretch',
+      borderBottom:'3px solid #4A5E35',
+      position:'sticky', top:0, zIndex:200,
+      height:54,
+    }},
+      e('div', { style:{ fontFamily:"'Syne', sans-serif", fontWeight:800, fontSize:18, letterSpacing:'0.06em', textTransform:'uppercase', color:'#A8B890', padding:'0 24px', display:'flex', alignItems:'center', borderRight:'1px solid #333', flexShrink:0 }},
+        'VS', e('span', { style:{ color:'#7A1E1E', margin:'0 2px' }}, '◆'), 'STUDIO'
+      ),
+      e('div', { style:{ display:'flex', overflowX:'auto' }},
+        ...NAV.map(n => e('button', { key:n.id, onClick:()=>setSec(n.id), style:{
+          background: sec===n.id ? '#4A5E35' : 'transparent',
+          color: sec===n.id ? '#fff' : '#888',
+          border:'none', padding:'0 22px',
+          fontFamily:"'Syne', sans-serif", fontWeight:700,
+          textTransform:'uppercase', letterSpacing:'0.08em', fontSize:12,
+          cursor:'pointer', transition:'all .15s', whiteSpace:'nowrap',
+          borderRight:'1px solid #222',
+        }}, n.label))
+      )
+    ),
+    e('div', { style:{ maxWidth:1160, margin:'0 auto', padding:'36px 24px' }},
+      sec==='social'    && e(Social),
+      sec==='palette'   && e(Palette),
+      sec==='articoli'  && e(Articoli),
+      sec==='moodboard' && e(Moodboard),
+    )
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+
+
+  </script>
+</body>
+</html>
